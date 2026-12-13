@@ -1,0 +1,154 @@
+import firebase_admin
+import schedule
+import time
+import pandas as pd
+import pandas_ta as ta
+from fyers_apiv3 import fyersModel
+from firebase_admin import credentials, firestore, messaging
+from datetime import datetime, time as dtime
+from zoneinfo import ZoneInfo
+
+
+Gold_Sym = "GOLDPETAL26DECFUT"
+client_id = "4ZSQW7U8HP-100"
+
+
+fyers = None
+current_token = None
+
+IST = ZoneInfo("Asia/Kolkata")
+NIFTY_HOURS = (dtime(9, 15), dtime(15, 30))
+GOLD_HOURS = (dtime(9, 0), dtime(23, 30))
+
+def is_open(hours):
+    now = datetime.now(IST)
+    if now.weekday() >= 5:      # Saturday / Sunday
+        return False
+    return hours[0] <= now.time() < hours[1]
+
+# Reuse the default app if this cell has already run.
+try:
+    app = firebase_admin.get_app()
+except ValueError:
+    cred = credentials.Certificate('./tradealert-2099f-firebase-adminsdk-fbsvc-8483b5aba2.json')
+    app = firebase_admin.initialize_app(cred)
+
+Signal_flip_message = messaging.Message(
+    data={
+        "caller_name": "Trading Alert"
+    },
+    fid='ej21C72WTkOtzqoRle1VDl',
+    android=messaging.AndroidConfig(priority='high')
+)
+
+Error_message = messaging.Message(
+    data={
+        "caller_name": "Script Failure Alert"
+    },
+    fid='ej21C72WTkOtzqoRle1VDl',
+    android=messaging.AndroidConfig(priority='high')
+)
+
+db = firestore.client()
+
+def get_token():
+    for doc in db.collection("users").stream():
+        return doc.to_dict().get("apiKey")
+    return None
+
+def get_fyers():
+    """Return a Fyers client built from the latest token in Firestore."""
+    global fyers, current_token
+    token = get_token()
+    if not token:
+        raise RuntimeError("No access_token found in Firestore")
+    if token != current_token:
+        fyers = fyersModel.FyersModel(
+            client_id=client_id, is_async=False, token=token, log_path=""
+        )
+        current_token = token
+        print(f"Fyers client rebuilt at {datetime.now()}")
+    return fyers
+
+def fetch_candles(client, data):
+    res = client.history(data=data)
+    if res.get("s") != "ok" or "candles" not in res:
+        raise RuntimeError(f"Fyers history failed: {res}")
+    return res["candles"]
+
+def job():
+    nifty_open = is_open(NIFTY_HOURS)
+    gold_open = is_open(GOLD_HOURS)
+    if not (nifty_open or gold_open):
+        print(f"Markets closed at: {datetime.now()}")
+        return
+
+    now = int(time.time())
+    ten_days_ago = now - 10 * 86400
+
+    Nifty_Signal_Flip = False
+    Gold_Signal_Flip = False
+
+    try:
+        client = get_fyers()
+
+        if nifty_open:
+            Nifty_data = {
+                "symbol":"NSE:NIFTY50-INDEX",
+                "resolution":"60",
+                "date_format":"0",
+                "range_from":ten_days_ago,
+                "range_to":now,
+                "cont_flag":"1"
+            }
+            Nifty_candles = fetch_candles(client, Nifty_data)
+            Nifty_df = pd.DataFrame(Nifty_candles, columns=['Epoch', 'Open', 'High', 'Low', 'Close', 'Vol'])
+            Nifty_df["TimeStamp"] = (pd.to_datetime(Nifty_df["Epoch"], unit="s", utc=True).dt.tz_convert("Asia/Kolkata"))
+            Nifty_df.drop_duplicates(inplace=True)
+            Nifty_df.ta.supertrend(high='High', low='Low', close='Close', length=10, multiplier=3, append=True)
+            Nifty_Signal_Flip = Nifty_df.iloc[-1]['SUPERTd_10_3'].item() != Nifty_df.iloc[-2]['SUPERTd_10_3'].item()
+            Nifty_Close = Nifty_df.iloc[-1]['Close'].item()
+
+        time.sleep(2)
+
+        if gold_open:
+            Gold_data = {
+                "symbol":f"MCX:{Gold_Sym}",
+                "resolution":"60",
+                "date_format":"0",
+                "range_from":ten_days_ago,
+                "range_to":now,
+                "cont_flag":"1"
+            }
+            Gold_candles = fetch_candles(client, Gold_data)
+            Gold_df = pd.DataFrame(Gold_candles, columns=['Epoch', 'Open', 'High', 'Low', 'Close', 'Vol'])
+            Gold_df["TimeStamp"] = (pd.to_datetime(Gold_df["Epoch"], unit="s", utc=True).dt.tz_convert("Asia/Kolkata"))
+            Gold_df.drop_duplicates(inplace=True)
+            Gold_df.ta.supertrend(high='High', low='Low', close='Close', length=10, multiplier=3, append=True) 
+            Gold_Signal_Flip = Gold_df.iloc[-1]['SUPERTd_10_3'].item() != Gold_df.iloc[-2]['SUPERTd_10_3'].item()
+
+        if Nifty_Signal_Flip or Gold_Signal_Flip:
+            print(f"Signal Fliped at: {datetime.now()}")
+            messaging.send(Signal_flip_message)
+            print('Successfully sent Alert for Signal Flip')
+        else:
+            print(f"Nothing at: {datetime.now()}")
+
+    except Exception as e:
+        print(f"Job failed at {datetime.now()}: {e}")
+        messaging.send(Error_message)
+        print('Successfully sent message for Job Failure')
+
+
+schedule.clear()
+
+schedule.every().hour.at(":00").do(job)
+schedule.every().hour.at(":10").do(job)
+schedule.every().hour.at(":20").do(job)
+schedule.every().hour.at(":30").do(job)
+schedule.every().hour.at(":40").do(job)
+schedule.every().hour.at(":50").do(job)
+
+while True:
+    schedule.run_pending()
+    time.sleep(2)
