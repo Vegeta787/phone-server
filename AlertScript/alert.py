@@ -3,6 +3,10 @@ import schedule
 import time
 import pandas as pd
 import pandas_ta as ta
+import builtins
+import json
+import requests
+import traceback
 from fyers_apiv3 import fyersModel
 from firebase_admin import credentials, firestore, messaging
 from datetime import datetime, time as dtime
@@ -11,6 +15,22 @@ from zoneinfo import ZoneInfo
 
 Gold_Sym = "GOLDPETAL26DECFUT"
 client_id = "4ZSQW7U8HP-100"
+
+with open('./telegram.json') as f:
+    _tg = json.load(f)
+TG_URL = f"https://api.telegram.org/bot{_tg['token']}/sendMessage"
+TG_CHAT_ID = _tg['chat_id']
+SKIP_TELEGRAM = ()   # line prefixes to keep out of Telegram, e.g. ("Markets closed",)
+
+def print(*args, **kwargs):
+    builtins.print(*args, **kwargs)
+    text = " ".join(str(a) for a in args)
+    if text.startswith(SKIP_TELEGRAM):
+        return
+    try:
+        requests.post(TG_URL, data={"chat_id": TG_CHAT_ID, "text": text[:4000]}, timeout=10)
+    except Exception as e:
+        builtins.print(f"Telegram send failed: {type(e).__name__}")
 
 
 fyers = None
