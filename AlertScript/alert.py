@@ -169,6 +169,12 @@ schedule.every().hour.at(":30").do(job)
 schedule.every().hour.at(":40").do(job)
 schedule.every().hour.at(":50").do(job)
 
-while True:
-    schedule.run_pending()
-    time.sleep(2)
+print(f"Script started at {datetime.now()}")
+
+try:
+    while True:
+        schedule.run_pending()
+        time.sleep(2)
+except Exception:
+    print("Script crashed:\n" + traceback.format_exc())
+    raise
