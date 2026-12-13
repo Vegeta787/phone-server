@@ -87,7 +87,7 @@ def get_fyers():
             client_id=client_id, is_async=False, token=token, log_path=""
         )
         current_token = token
-        print(f"Fyers client rebuilt at {datetime.now()}")
+        print(f"Fyers client rebuilt at {datetime.now(IST)}")
     return fyers
 
 def fetch_candles(client, data):
@@ -100,7 +100,7 @@ def job():
     nifty_open = is_open(NIFTY_HOURS)
     gold_open = is_open(GOLD_HOURS)
     if not (nifty_open or gold_open):
-        print(f"Markets closed at: {datetime.now()}")
+        print(f"Markets closed at: {datetime.now(IST)}")
         return
 
     now = int(time.time())
@@ -147,14 +147,14 @@ def job():
             Gold_Signal_Flip = Gold_df.iloc[-1]['SUPERTd_10_3'].item() != Gold_df.iloc[-2]['SUPERTd_10_3'].item()
 
         if Nifty_Signal_Flip or Gold_Signal_Flip:
-            print(f"Signal Fliped at: {datetime.now()}")
+            print(f"Signal Fliped at: {datetime.now(IST)}")
             messaging.send(Signal_flip_message)
             print('Successfully sent Alert for Signal Flip')
         else:
-            print(f"Nothing at: {datetime.now()}")
+            print(f"Nothing at: {datetime.now(IST)}")
 
     except Exception as e:
-        print(f"Job failed at {datetime.now()}: {e}")
+        print(f"Job failed at {datetime.now(IST)}: {e}")
         messaging.send(Error_message)
         print('Successfully sent message for Job Failure')
 
@@ -168,7 +168,7 @@ schedule.every().hour.at(":30").do(job)
 schedule.every().hour.at(":40").do(job)
 schedule.every().hour.at(":50").do(job)
 
-print(f"Script started at {datetime.now()}")
+print(f"Script started at {datetime.now(IST)}")
 
 try:
     while True:
