@@ -127,7 +127,6 @@ def job():
             Nifty_df.drop_duplicates(inplace=True)
             Nifty_df.ta.supertrend(high='High', low='Low', close='Close', length=10, multiplier=3, append=True)
             Nifty_Signal_Flip = Nifty_df.iloc[-1]['SUPERTd_10_3'].item() != Nifty_df.iloc[-2]['SUPERTd_10_3'].item()
-            Nifty_Close = Nifty_df.iloc[-1]['Close'].item()
 
         time.sleep(2)
 
