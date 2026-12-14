@@ -65,6 +65,14 @@ def optionchain(client, expiry=""):
     return res
 
 
+def ltp_for(df, strike, option_type):
+    """Last price of one option, or None if that strike/type is not in the chain."""
+    if df.empty or not {"strike_price", "option_type", "ltp"} <= set(df.columns):
+        return None
+    match = df.loc[(df["strike_price"] == strike) & (df["option_type"] == option_type), "ltp"]
+    return match.iloc[0] if len(match) else None
+
+
 def build_option_table(client, limit=7):
     """At-the-money call and put prices for the next `limit` Nifty expiries, as JSON."""
     time.sleep(2)
@@ -77,14 +85,19 @@ def build_option_table(client, limit=7):
         time.sleep(2)
         chain = optionchain(client, exp["expiry"])["data"]["optionsChain"]
         df = pd.DataFrame(chain)
-        atm = df.loc[df["strike_price"] == atm_strike]
+        ce = ltp_for(df, atm_strike, "CE")
+        pe = ltp_for(df, atm_strike, "PE")
+        if ce is None or pe is None:
+            print(f"Option calendar: no {atm_strike} row for {exp['date']} "
+                  f"(CE found: {ce is not None}, PE found: {pe is not None})")
         rows.append({
             "Exp Date": exp["date"],
             "strikePrice": atm_strike,
-            "CE_lastPrice": atm.loc[atm["option_type"] == "CE", "ltp"].item(),
-            "PE_lastPrice": atm.loc[atm["option_type"] == "PE", "ltp"].item(),
+            "CE_lastPrice": ce,
+            "PE_lastPrice": pe,
         })
-    return pd.DataFrame(rows).to_json()
+    columns = ["Exp Date", "strikePrice", "CE_lastPrice", "PE_lastPrice"]
+    return pd.DataFrame(rows, columns=columns).to_json()
 
 
 CACHE_SECONDS = 60
