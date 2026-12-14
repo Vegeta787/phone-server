@@ -100,7 +100,7 @@ def fetch_candles(client, data):
             return res["candles"]
         last = res
         if attempt < len(RETRY_WAITS):
-            builtins.print(f"{data['symbol']} fetch failed ({res.get('code')}), retrying")
+            print(f"{data['symbol']} fetch failed ({res.get('code')}), retrying")
             time.sleep(RETRY_WAITS[attempt])
     raise RuntimeError(f"Fyers history failed for {data['symbol']}: {last}")
 
