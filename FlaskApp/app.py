@@ -1,12 +1,15 @@
 import json
 import os
 import secrets
+import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import firebase_admin
+import pandas as pd
 from firebase_admin import credentials, firestore
-from flask import Flask, redirect, render_template_string, request, session, url_for
+from flask import (Flask, redirect, render_template, render_template_string,
+                   request, session, url_for)
 from fyers_apiv3 import fyersModel
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -29,6 +32,58 @@ except ValueError:
 db = firestore.client()
 # alert.py reads the "apiKey" field of this one document.
 token_doc = db.collection("users").document("fyers")
+
+fyers = None
+current_token = None
+
+
+def get_fyers():
+    """Fyers client built from the token saved in Firestore (rebuilt when it changes)."""
+    global fyers, current_token
+    snap = token_doc.get()
+    token = snap.to_dict().get("apiKey") if snap.exists else None
+    if not token:
+        raise RuntimeError("No token saved yet. Log in with Fyers first.")
+    if token != current_token:
+        fyers = fyersModel.FyersModel(
+            client_id=cfg["client_id"], is_async=False, token=token, log_path=""
+        )
+        current_token = token
+    return fyers
+
+
+def optionchain(client, expiry=""):
+    res = client.optionchain(data={
+        "symbol": "NSE:NIFTY50-INDEX",
+        "strikecount": 1,
+        "timestamp": expiry,
+        "greeks": "0",
+    })
+    if res.get("s") != "ok":
+        raise RuntimeError(f"Fyers option chain failed: {res.get('message', res)}")
+    return res
+
+
+def build_option_table(client, limit=7):
+    """At-the-money call and put prices for the next `limit` Nifty expiries, as JSON."""
+    time.sleep(2)
+    response = optionchain(client)
+    underlying_price = response["data"]["optionsChain"][0]["ltp"]
+    atm_strike = round(underlying_price / 100) * 100
+
+    rows = []
+    for exp in response["data"]["expiryData"][:limit]:
+        time.sleep(2)
+        chain = optionchain(client, exp["expiry"])["data"]["optionsChain"]
+        df = pd.DataFrame(chain)
+        atm = df.loc[df["strike_price"] == atm_strike]
+        rows.append({
+            "Exp Date": exp["date"],
+            "strikePrice": atm_strike,
+            "CE_lastPrice": atm.loc[atm["option_type"] == "CE", "ltp"].item(),
+            "PE_lastPrice": atm.loc[atm["option_type"] == "PE", "ltp"].item(),
+        })
+    return pd.DataFrame(rows).to_json()
 
 TEMPLATE = """<!doctype html>
 <html lang="en">
@@ -77,6 +132,7 @@ a.plain { color:var(--muted); }
   <h1>Fyers token</h1>
   <p class="status">{{ status }}</p>
   <a class="btn" href="{{ url_for('login') }}">Log in with Fyers</a>
+  <p style="margin-top:1.5rem"><a class="plain" href="{{ url_for('calendar') }}">Open the option calendar</a></p>
 {% else %}
   <h1>{{ title }}</h1>
   <p class="{{ 'status' if ok else 'error' }}">{{ message }}</p>
@@ -196,6 +252,18 @@ def callback():
     return result(True, "Token saved",
                   "The alert script will pick it up within 10 minutes.",
                   token=resp["access_token"])
+
+
+@app.route("/calendar")
+def calendar():
+    if not logged_in():
+        return redirect(url_for("home"))
+    try:
+        rows = build_option_table(get_fyers())
+    except Exception as e:
+        print(f"Option calendar failed: {type(e).__name__}: {e}")
+        return result(False, "Could not load the option calendar", str(e))
+    return render_template("calendar.html", rows=rows)
 
 
 if __name__ == "__main__":

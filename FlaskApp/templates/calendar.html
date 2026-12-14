@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <style>
+        .tg {
+            border-collapse: collapse
+        }
+
+        .tg td {
+            border: 0 solid black;
+            font-family: Arial, sans-serif;
+            font-size: 14px;
+            overflow: hidden;
+            padding: 10px 5px;
+            text-align: left;
+            vertical-align: top;
+            word-break: normal
+        }
+
+        .tg th {
+            border: 0 solid black;
+            font-family: Arial, sans-serif;
+            font-size: 14px;
+            font-weight: normal;
+            overflow: hidden;
+            padding: 10px 5px;
+            text-align: left;
+            vertical-align: top;
+            word-break: normal
+        }
+
+        .tg .tg-rxsk {
+            background-color: #C9DAF8;
+            border-width: 1px;
+            font-weight: bold;
+            text-align: center;
+            vertical-align: middle
+        }
+
+        .tg .tg-3vhn {
+            border-width: 1px;
+            font-weight: bold;
+            text-align: center;
+            vertical-align: middle
+        }
+
+        .tg .tg-o7ba {
+            background-color: #D9D9D9;
+            border-width: 1px;
+            font-weight: bold;
+            text-align: center;
+            vertical-align: middle
+        }
+
+        .tg .tg-j106 {
+            border-width: 1px 0;
+            font-weight: bold;
+            vertical-align: middle
+        }
+
+        .tg .tg-b8hy {
+            border-width: 1px 0;
+            vertical-align: middle
+        }
+    </style>
+
+    <script>
+        let obj = {{ rows| tojson }};
+        let database_table = JSON.parse(obj);
+        // console.log(database_table);
+        let exp_date_list = database_table['Exp Date'];
+        let ATM_Strike_list = database_table['strikePrice'];
+        let CE_lastPrice_list = database_table['CE_lastPrice'];
+        let PE_lastPrice_list = database_table['PE_lastPrice'];
+        
+    </script>
+</head>
+
+<body>
+    <!-- <label for="Comb_1">Comb_1:</label>
+    <select id="Comb_1_nearExp_selector" onchange="CombExp_selector_changeFunc();">
+        <option value="NA">NA</option>
+    </select>
+    <select id="Comb_1_farExp_selector" onchange="CombExp_selector_changeFunc();">
+        <option value="NA">NA</option>
+    </select>
+
+    <label for="Comb_2">Comb_2:</label>
+    <select id="Comb_2_nearExp_selector" onchange="CombExp_selector_changeFunc();">
+        <option value="NA">NA</option>
+    </select>
+    <select id="Comb_2_farExp_selector" onchange="CombExp_selector_changeFunc();">
+        <option value="NA">NA</option>
+    </select>
+
+    <label for="Comb_3">Comb_3:</label>
+    <select id="Comb_3_nearExp_selector" onchange="CombExp_selector_changeFunc();">
+        <option value="NA">NA</option>
+    </select>
+    <select id="Comb_3_farExp_selector" onchange="CombExp_selector_changeFunc();">
+        <option value="NA">NA</option>
+    </select>
+
+    <label for="Comb_4">Comb_4:</label>
+    <select id="Comb_4_nearExp_selector" onchange="CombExp_selector_changeFunc();">
+        <option value="NA">NA</option>
+    </select>
+    <select id="Comb_4_farExp_selector" onchange="CombExp_selector_changeFunc();">
+        <option value="NA">NA</option>
+    </select>
+
+    <label for="Comb_5">Comb_5:</label>
+    <select id="Comb_5_nearExp_selector" onchange="CombExp_selector_changeFunc();">
+        <option value="NA">NA</option>
+    </select>
+    <select id="Comb_5_farExp_selector" onchange="CombExp_selector_changeFunc();">
+        <option value="NA">NA</option>
+    </select>
+
+    <button type="button">Refresh</button> -->
+
+
+    <table class="tg" style="table-layout:fixed;width:707px">
+        <colgroup>
+            <col style="width:101px">
+            <col style="width:101px">
+            <col style="width:101px">
+            <col style="width:101px">
+            <col style="width:101px">
+            <col style="width:101px">
+            <col style="width:101px">
+        </colgroup>
+        <thead>
+            <tr>
+                <th class="tg-rxsk"><span style="font-weight:bold;background-color:#C9DAF8">#</span></th>
+                <th class="tg-rxsk"><span style="font-weight:bold;background-color:#C9DAF8">Expiry</span></th>
+                <th class="tg-rxsk"><span style="font-weight:bold;background-color:#C9DAF8">Strike</span></th>
+                <th class="tg-rxsk"><span style="font-weight:bold;background-color:#C9DAF8">Call LTP</span></th>
+                <th class="tg-rxsk">Call %</th>
+                <th class="tg-rxsk"><span style="font-weight:bold;background-color:#C9DAF8">Put LTP</span></th>
+                <th class="tg-rxsk">Put %</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td class="tg-3vhn" rowspan="2">Comb_1</td>
+                <td class="tg-3vhn Exp_0"><span style="font-weight:bold">17-Nov-2026</span></td>
+                <td class="tg-3vhn ATM_Strike"><span style="font-weight:bold">25000</span></td>
+                <td class="tg-3vhn CE_0"><span style="font-weight:bold">50</span></td>
+                <td class="tg-o7ba" id="Call_perc_01" rowspan="2">50.0%</td>
+                <td class="tg-3vhn PE_0"><span style="font-weight:bold">60</span></td>
+                <td class="tg-o7ba" id="Put_perc_01" rowspan="2">56.6%</td>
+            </tr>
+            <tr>
+                <td class="tg-3vhn Exp_1"><span style="font-weight:bold">23-Nov-2026</span></td>
+                <td class="tg-3vhn ATM_Strike"><span style="font-weight:bold">25000</span></td>
+                <td class="tg-3vhn CE_1"><span style="font-weight:bold">100</span></td>
+                <td class="tg-3vhn PE_1"><span style="font-weight:bold">106</span></td>
+            </tr>
+            <tr>
+                <td class="tg-j106"></td>
+                <td class="tg-b8hy"></td>
+                <td class="tg-b8hy"></td>
+                <td class="tg-b8hy"></td>
+                <td class="tg-j106"></td>
+                <td class="tg-b8hy"></td>
+                <td class="tg-b8hy"></td>
+            </tr>
+            <tr>
+                <td class="tg-3vhn" rowspan="2">Comb_2</td>
+                <td class="tg-3vhn Exp_1"><span style="font-weight:bold">17-Nov-2026</span></td>
+                <td class="tg-3vhn ATM_Strike"><span style="font-weight:bold">25000</span></td>
+                <td class="tg-3vhn CE_1"><span style="font-weight:bold">50</span></td>
+                <td class="tg-o7ba" id="Call_perc_12" rowspan="2">50.0%</td>
+                <td class="tg-3vhn PE_1"><span style="font-weight:bold">60</span></td>
+                <td class="tg-o7ba" id="Put_perc_12" rowspan="2">56.6%</td>
+            </tr>
+            <tr>
+                <td class="tg-3vhn Exp_2"><span style="font-weight:bold">23-Nov-2026</span></td>
+                <td class="tg-3vhn ATM_Strike"><span style="font-weight:bold">25000</span></td>
+                <td class="tg-3vhn CE_2"><span style="font-weight:bold">100</span></td>
+                <td class="tg-3vhn PE_2"><span style="font-weight:bold">106</span></td>
+            </tr>
+            <tr>
+                <td class="tg-b8hy"></td>
+                <td class="tg-b8hy"></td>
+                <td class="tg-b8hy"></td>
+                <td class="tg-b8hy"></td>
+                <td class="tg-b8hy"></td>
+                <td class="tg-b8hy"></td>
+                <td class="tg-b8hy"></td>
+            </tr>
+            <tr>
+                <td class="tg-3vhn" rowspan="2">Comb_3</td>
+                <td class="tg-3vhn Exp_2"><span style="font-weight:bold">17-Nov-2026</span></td>
+                <td class="tg-3vhn ATM_Strike"><span style="font-weight:bold">25000</span></td>
+                <td class="tg-3vhn CE_2"><span style="font-weight:bold">50</span></td>
+                <td class="tg-o7ba" id="Call_perc_23" rowspan="2">50.0%</td>
+                <td class="tg-3vhn PE_2"><span style="font-weight:bold">60</span></td>
+                <td class="tg-o7ba" id="Put_perc_23" rowspan="2">56.6%</td>
+            </tr>
+            <tr>
+                <td class="tg-3vhn Exp_3"><span style="font-weight:bold">23-Nov-2026</span></td>
+                <td class="tg-3vhn ATM_Strike"><span style="font-weight:bold">25000</span></td>
+                <td class="tg-3vhn CE_3"><span style="font-weight:bold">100</span></td>
+                <td class="tg-3vhn PE_3"><span style="font-weight:bold">106</span></td>
+            </tr>
+            <tr>
+                <td class="tg-b8hy"></td>
+                <td class="tg-b8hy"></td>
+                <td class="tg-b8hy"></td>
+                <td class="tg-b8hy"></td>
+                <td class="tg-b8hy"></td>
+                <td class="tg-b8hy"></td>
+                <td class="tg-b8hy"></td>
+            </tr>
+            <tr>
+                <td class="tg-3vhn" rowspan="2">Comb_4</td>
+                <td class="tg-3vhn Exp_3"><span style="font-weight:bold">17-Nov-2026</span></td>
+                <td class="tg-3vhn ATM_Strike"><span style="font-weight:bold">25000</span></td>
+                <td class="tg-3vhn CE_3"><span style="font-weight:bold">50</span></td>
+                <td class="tg-o7ba" id="Call_perc_34" rowspan="2">50.0%</td>
+                <td class="tg-3vhn PE_3"><span style="font-weight:bold">60</span></td>
+                <td class="tg-o7ba" id="Put_perc_34" rowspan="2">56.6%</td>
+            </tr>
+            <tr>
+                <td class="tg-3vhn Exp_4"><span style="font-weight:bold">23-Nov-2026</span></td>
+                <td class="tg-3vhn ATM_Strike"><span style="font-weight:bold">25000</span></td>
+                <td class="tg-3vhn CE_4"><span style="font-weight:bold">100</span></td>
+                <td class="tg-3vhn PE_4"><span style="font-weight:bold">106</span></td>
+            </tr>
+            <tr>
+                <td class="tg-b8hy"></td>
+                <td class="tg-b8hy"></td>
+                <td class="tg-b8hy"></td>
+                <td class="tg-b8hy"></td>
+                <td class="tg-b8hy"></td>
+                <td class="tg-b8hy"></td>
+                <td class="tg-b8hy"></td>
+            </tr>
+            <tr>
+                <td class="tg-3vhn" rowspan="2">Comb_5</td>
+                <td class="tg-3vhn Exp_4"><span style="font-weight:bold">17-Nov-2026</span></td>
+                <td class="tg-3vhn ATM_Strike"><span style="font-weight:bold">25000</span></td>
+                <td class="tg-3vhn CE_4"><span style="font-weight:bold">50</span></td>
+                <td class="tg-o7ba" id="Call_perc_45" rowspan="2">50.0%</td>
+                <td class="tg-3vhn PE_4"><span style="font-weight:bold">60</span></td>
+                <td class="tg-o7ba" id="Put_perc_45" rowspan="2">56.6%</td>
+            </tr>
+            <tr>
+                <td class="tg-3vhn Exp_5"><span style="font-weight:bold">23-Nov-2026</span></td>
+                <td class="tg-3vhn ATM_Strike"><span style="font-weight:bold">25000</span></td>
+                <td class="tg-3vhn CE_5"><span style="font-weight:bold">100</span></td>
+                <td class="tg-3vhn PE_5"><span style="font-weight:bold">106</span></td>
+            </tr>
+            <tr>
+                <td class="tg-b8hy"></td>
+                <td class="tg-b8hy"></td>
+                <td class="tg-b8hy"></td>
+                <td class="tg-b8hy"></td>
+                <td class="tg-b8hy"></td>
+                <td class="tg-b8hy"></td>
+                <td class="tg-b8hy"></td>
+            </tr>
+            <tr>
+                <td class="tg-3vhn" rowspan="2">Comb_6</td>
+                <td class="tg-3vhn Exp_5"><span style="font-weight:bold">17-Nov-2026</span></td>
+                <td class="tg-3vhn ATM_Strike"><span style="font-weight:bold">25000</span></td>
+                <td class="tg-3vhn CE_5"><span style="font-weight:bold">50</span></td>
+                <td class="tg-o7ba" id="Call_perc_56" rowspan="2">50.0%</td>
+                <td class="tg-3vhn PE_5"><span style="font-weight:bold">60</span></td>
+                <td class="tg-o7ba" id="Put_perc_56" rowspan="2">56.6%</td>
+            </tr>
+            <tr>
+                <td class="tg-3vhn Exp_6"><span style="font-weight:bold">23-Nov-2026</span></td>
+                <td class="tg-3vhn ATM_Strike"><span style="font-weight:bold">25000</span></td>
+                <td class="tg-3vhn CE_6"><span style="font-weight:bold">100</span></td>
+                <td class="tg-3vhn PE_6"><span style="font-weight:bold">106</span></td>
+            </tr>
+        </tbody>
+    </table>
+
+
+    <script>
+
+        const Exp_0 = document.getElementsByClassName("Exp_0");
+        for (let i = 0; i < Exp_0.length; i++) {
+            Exp_0[i].innerHTML = exp_date_list[0];
+        }
+
+        const Exp_1 = document.getElementsByClassName("Exp_1");
+        for (let i = 0; i < Exp_1.length; i++) {
+            Exp_1[i].innerHTML = exp_date_list[1];
+        }
+
+        const Exp_2 = document.getElementsByClassName("Exp_2");
+        for (let i = 0; i < Exp_2.length; i++) {
+            Exp_2[i].innerHTML = exp_date_list[2];
+        }
+
+        const Exp_3 = document.getElementsByClassName("Exp_3");
+        for (let i = 0; i < Exp_3.length; i++) {
+            Exp_3[i].innerHTML = exp_date_list[3];
+        }
+
+        const Exp_4 = document.getElementsByClassName("Exp_4");
+        for (let i = 0; i < Exp_4.length; i++) {
+            Exp_4[i].innerHTML = exp_date_list[4];
+        }
+
+        const Exp_5 = document.getElementsByClassName("Exp_5");
+        for (let i = 0; i < Exp_5.length; i++) {
+            Exp_5[i].innerHTML = exp_date_list[5];
+        }
+
+        const Exp_6 = document.getElementsByClassName("Exp_6");
+        for (let i = 0; i < Exp_6.length; i++) {
+            Exp_6[i].innerHTML = exp_date_list[6];
+        }
+
+        const ATM_Strike = document.getElementsByClassName("ATM_Strike");
+        for (let i = 0; i < ATM_Strike.length; i++) {
+            ATM_Strike[i].innerHTML = ATM_Strike_list[0];
+        }
+
+        const CE_0 = document.getElementsByClassName("CE_0");
+        for (let i = 0; i < CE_0.length; i++) {
+            CE_0[i].innerHTML = CE_lastPrice_list[0];
+        }
+
+        const CE_1 = document.getElementsByClassName("CE_1");
+        for (let i = 0; i < CE_1.length; i++) {
+            CE_1[i].innerHTML = CE_lastPrice_list[1];
+        }
+
+        const CE_2 = document.getElementsByClassName("CE_2");
+        for (let i = 0; i < CE_2.length; i++) {
+            CE_2[i].innerHTML = CE_lastPrice_list[2];
+        }
+
+        const CE_3 = document.getElementsByClassName("CE_3");
+        for (let i = 0; i < CE_3.length; i++) {
+            CE_3[i].innerHTML = CE_lastPrice_list[3];
+        }
+
+        const CE_4 = document.getElementsByClassName("CE_4");
+        for (let i = 0; i < CE_4.length; i++) {
+            CE_4[i].innerHTML = CE_lastPrice_list[4];
+        }
+
+        const CE_5 = document.getElementsByClassName("CE_5");
+        for (let i = 0; i < CE_5.length; i++) {
+            CE_5[i].innerHTML = CE_lastPrice_list[5];
+        }
+
+        const CE_6 = document.getElementsByClassName("CE_6");
+        for (let i = 0; i < CE_6.length; i++) {
+            CE_6[i].innerHTML = CE_lastPrice_list[6];
+        }
+
+        const PE_0 = document.getElementsByClassName("PE_0");
+        for (let i = 0; i < PE_0.length; i++) {
+            PE_0[i].innerHTML = PE_lastPrice_list[0];
+        }
+
+        const PE_1 = document.getElementsByClassName("PE_1");
+        for (let i = 0; i < PE_1.length; i++) {
+            PE_1[i].innerHTML = PE_lastPrice_list[1];
+        }
+
+        const PE_2 = document.getElementsByClassName("PE_2");
+        for (let i = 0; i < PE_2.length; i++) {
+            PE_2[i].innerHTML = PE_lastPrice_list[2];
+        }
+
+        const PE_3 = document.getElementsByClassName("PE_3");
+        for (let i = 0; i < PE_3.length; i++) {
+            PE_3[i].innerHTML = PE_lastPrice_list[3];
+        }
+
+        const PE_4 = document.getElementsByClassName("PE_4");
+        for (let i = 0; i < PE_4.length; i++) {
+            PE_4[i].innerHTML = PE_lastPrice_list[4];
+        }
+
+        const PE_5 = document.getElementsByClassName("PE_5");
+        for (let i = 0; i < PE_5.length; i++) {
+            PE_5[i].innerHTML = PE_lastPrice_list[5];
+        }
+
+        const PE_6 = document.getElementsByClassName("PE_6");
+        for (let i = 0; i < PE_6.length; i++) {
+            PE_6[i].innerHTML = PE_lastPrice_list[6];
+        }
+
+
+        var Call_perc_01 = document.getElementById("Call_perc_01");
+        var perc1 = CE_lastPrice_list[0]/CE_lastPrice_list[1];
+        perc1 = perc1*100;
+        perc1 = perc1.toFixed(1)
+        Call_perc_01.innerHTML = perc1 + "%";
+
+        var Call_perc_12 = document.getElementById("Call_perc_12");
+        var perc2 = CE_lastPrice_list[1]/CE_lastPrice_list[2];
+        perc2 = perc2*100;
+        perc2 = perc2.toFixed(1)
+        Call_perc_12.innerHTML = perc2 + "%";
+
+        var Call_perc_23 = document.getElementById("Call_perc_23");
+        var perc3 = CE_lastPrice_list[2]/CE_lastPrice_list[3];
+        perc3 = perc3*100;
+        perc3 = perc3.toFixed(1)
+        Call_perc_23.innerHTML = perc3 + "%";
+
+        var Call_perc_34 = document.getElementById("Call_perc_34");
+        var perc4 = CE_lastPrice_list[3]/CE_lastPrice_list[4];
+        perc4 = perc4*100;
+        perc4 = perc4.toFixed(1)
+        Call_perc_34.innerHTML = perc4 + "%";
+
+        var Call_perc_45 = document.getElementById("Call_perc_45");
+        var perc5 = CE_lastPrice_list[4]/CE_lastPrice_list[5];
+        perc5 = perc5*100;
+        perc5 = perc5.toFixed(1)
+        Call_perc_45.innerHTML = perc5 + "%";
+
+        var Call_perc_56 = document.getElementById("Call_perc_56");
+        var perc6 = CE_lastPrice_list[5]/CE_lastPrice_list[6];
+        perc6 = perc6*100;
+        perc6 = perc6.toFixed(1)
+        Call_perc_56.innerHTML = perc6 + "%";
+
+
+        var Put_perc_01 = document.getElementById("Put_perc_01");
+        var perc7 = PE_lastPrice_list[0]/PE_lastPrice_list[1];
+        perc7 = perc7*100;
+        perc7 = perc7.toFixed(1)
+        Put_perc_01.innerHTML = perc7 + "%";
+
+        var Put_perc_12 = document.getElementById("Put_perc_12");
+        var perc8 = PE_lastPrice_list[1]/PE_lastPrice_list[2];
+        perc8 = perc8*100;
+        perc8 = perc8.toFixed(1)
+        Put_perc_12.innerHTML = perc8 + "%";
+
+        var Put_perc_23 = document.getElementById("Put_perc_23");
+        var perc9 = PE_lastPrice_list[2]/PE_lastPrice_list[3];
+        perc9 = perc9*100;
+        perc9 = perc9.toFixed(1)
+        Put_perc_23.innerHTML = perc9 + "%";
+
+        var Put_perc_34 = document.getElementById("Put_perc_34");
+        var perc10 = PE_lastPrice_list[3]/PE_lastPrice_list[4];
+        perc10 = perc10*100;
+        perc10 = perc10.toFixed(1)
+        Put_perc_34.innerHTML = perc10 + "%";
+
+        var Put_perc_45 = document.getElementById("Put_perc_45");
+        var perc11 = PE_lastPrice_list[4]/PE_lastPrice_list[5];
+        perc11 = perc11*100;
+        perc11 = perc11.toFixed(1)
+        Put_perc_45.innerHTML = perc11 + "%";
+
+        var Put_perc_56 = document.getElementById("Put_perc_56");
+        var perc12 = PE_lastPrice_list[5]/PE_lastPrice_list[6];
+        perc12 = perc12*100;
+        perc12 = perc12.toFixed(1)
+        Put_perc_56.innerHTML = perc12 + "%";
+
+
+        // for (index in exp_date_list) {
+        //     var selectTag_c1n = document.getElementById("Comb_1_nearExp_selector")
+        //     var selectTag_c1f = document.getElementById("Comb_1_farExp_selector")
+        //     var optionTag_c1n = document.createElement("option")
+        //     var optionTag_c1f = document.createElement("option")
+        //     optionTag_c1n.value = exp_date_list[index]
+        //     optionTag_c1f.value = exp_date_list[index]
+        //     optionTag_c1n.innerHTML = exp_date_list[index]
+        //     optionTag_c1f.innerHTML = exp_date_list[index]
+        //     selectTag_c1n.append(optionTag_c1n)
+        //     selectTag_c1f.append(optionTag_c1f)
+
+        //     var selectTag_c2n = document.getElementById("Comb_2_nearExp_selector")
+        //     var selectTag_c2f = document.getElementById("Comb_2_farExp_selector")
+        //     var optionTag_c2n = document.createElement("option")
+        //     var optionTag_c2f = document.createElement("option")
+        //     optionTag_c2n.value = exp_date_list[index]
+        //     optionTag_c2f.value = exp_date_list[index]
+        //     optionTag_c2n.innerHTML = exp_date_list[index]
+        //     optionTag_c2f.innerHTML = exp_date_list[index]
+        //     selectTag_c2n.append(optionTag_c2n)
+        //     selectTag_c2f.append(optionTag_c2f)
+
+        //     var selectTag_c3n = document.getElementById("Comb_3_nearExp_selector")
+        //     var selectTag_c3f = document.getElementById("Comb_3_farExp_selector")
+        //     var optionTag_c3n = document.createElement("option")
+        //     var optionTag_c3f = document.createElement("option")
+        //     optionTag_c3n.value = exp_date_list[index]
+        //     optionTag_c3f.value = exp_date_list[index]
+        //     optionTag_c3n.innerHTML = exp_date_list[index]
+        //     optionTag_c3f.innerHTML = exp_date_list[index]
+        //     selectTag_c3n.append(optionTag_c3n)
+        //     selectTag_c3f.append(optionTag_c3f)
+
+        //     var selectTag_c4n = document.getElementById("Comb_4_nearExp_selector")
+        //     var selectTag_c4f = document.getElementById("Comb_4_farExp_selector")
+        //     var optionTag_c4n = document.createElement("option")
+        //     var optionTag_c4f = document.createElement("option")
+        //     optionTag_c4n.value = exp_date_list[index]
+        //     optionTag_c4f.value = exp_date_list[index]
+        //     optionTag_c4n.innerHTML = exp_date_list[index]
+        //     optionTag_c4f.innerHTML = exp_date_list[index]
+        //     selectTag_c4n.append(optionTag_c4n)
+        //     selectTag_c4f.append(optionTag_c4f)
+
+        //     var selectTag_c5n = document.getElementById("Comb_5_nearExp_selector")
+        //     var selectTag_c5f = document.getElementById("Comb_5_farExp_selector")
+        //     var optionTag_c5n = document.createElement("option")
+        //     var optionTag_c5f = document.createElement("option")
+        //     optionTag_c5n.value = exp_date_list[index]
+        //     optionTag_c5f.value = exp_date_list[index]
+        //     optionTag_c5n.innerHTML = exp_date_list[index]
+        //     optionTag_c5f.innerHTML = exp_date_list[index]
+        //     selectTag_c5n.append(optionTag_c5n)
+        //     selectTag_c5f.append(optionTag_c5f)
+
+        // }
+
+    </script>
+</body>
+
+</html>
