@@ -1,6 +1,7 @@
 import json
 import os
 import secrets
+import threading
 import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -84,6 +85,25 @@ def build_option_table(client, limit=7):
             "PE_lastPrice": atm.loc[atm["option_type"] == "PE", "ltp"].item(),
         })
     return pd.DataFrame(rows).to_json()
+
+
+CACHE_SECONDS = 60
+_cache = {"rows": None, "time": 0.0}
+_cache_lock = threading.Lock()
+
+
+def cached_option_table():
+    """Return (table_json, fetched_at). Reuses the last result for CACHE_SECONDS.
+
+    The lock is held while fetching, so simultaneous visitors wait for one
+    fetch and share it instead of each calling Fyers.
+    """
+    with _cache_lock:
+        if _cache["rows"] is None or time.time() - _cache["time"] >= CACHE_SECONDS:
+            rows = build_option_table(get_fyers())
+            _cache["rows"] = rows
+            _cache["time"] = time.time()
+        return _cache["rows"], _cache["time"]
 
 TEMPLATE = """<!doctype html>
 <html lang="en">
@@ -259,11 +279,12 @@ def calendar():
     if not logged_in():
         return redirect(url_for("home"))
     try:
-        rows = build_option_table(get_fyers())
+        rows, fetched_at = cached_option_table()
     except Exception as e:
         print(f"Option calendar failed: {type(e).__name__}: {e}")
         return result(False, "Could not load the option calendar", str(e))
-    return render_template("calendar.html", rows=rows)
+    updated = datetime.fromtimestamp(fetched_at, IST).strftime("%H:%M:%S")
+    return render_template("calendar.html", rows=rows, updated=updated)
 
 
 if __name__ == "__main__":
