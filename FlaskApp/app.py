@@ -53,6 +53,9 @@ p.error { color:var(--bad); }
 form { display:flex; flex-direction:column; gap:.75rem; }
 input { font:inherit; padding:.65rem .75rem; border:1px solid var(--line);
         border-radius:6px; background:transparent; color:inherit; }
+textarea { font:.85rem/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; width:100%;
+          box-sizing:border-box; padding:.65rem .75rem; border:1px solid var(--line);
+          border-radius:6px; background:transparent; color:inherit; margin:0 0 .75rem; resize:vertical; }
 .btn, button { font:inherit; font-weight:600; padding:.7rem 1rem; border:0; border-radius:6px;
                background:var(--accent); color:var(--on); cursor:pointer;
                text-align:center; text-decoration:none; display:inline-block; }
@@ -77,6 +80,28 @@ a.plain { color:var(--muted); }
 {% else %}
   <h1>{{ title }}</h1>
   <p class="{{ 'status' if ok else 'error' }}">{{ message }}</p>
+  {% if token %}
+  <textarea id="token" rows="4" readonly>{{ token }}</textarea>
+  <button type="button" id="copy">Copy token</button>
+  <p id="copied" role="status"></p>
+  <script>
+  document.getElementById("copy").addEventListener("click", async function () {
+    var box = document.getElementById("token");
+    var note = document.getElementById("copied");
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(box.value);
+      } else {
+        box.select();
+        if (!document.execCommand("copy")) { throw new Error("copy failed"); }
+      }
+      note.textContent = "Copied.";
+    } catch (e) {
+      note.textContent = "Could not copy. Select the text and copy it by hand.";
+    }
+  });
+  </script>
+  {% endif %}
   <a class="plain" href="{{ url_for('home') }}">Back</a>
 {% endif %}
 </main>
@@ -88,8 +113,9 @@ def logged_in():
     return session.get("ok") is True
 
 
-def result(ok, title, message):
-    return render_template_string(TEMPLATE, view="result", ok=ok, title=title, message=message)
+def result(ok, title, message, token=None):
+    return render_template_string(TEMPLATE, view="result", ok=ok, title=title,
+                                  message=message, token=token)
 
 
 def token_status():
@@ -168,10 +194,11 @@ def callback():
         return result(False, "Could not save the token", f"{type(e).__name__}. Check the server log.")
 
     return result(True, "Token saved",
-                  "The alert script will pick it up within 10 minutes.")
+                  "The alert script will pick it up within 10 minutes.",
+                  token=resp["access_token"])
 
 
 if __name__ == "__main__":
     # Flask's built-in server. Keep debug=False: debug mode exposes a console
     # that can run code, and this app is reachable from the whole network.
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    app.run(host="0.0.0.0", port=5000, debug=False)
