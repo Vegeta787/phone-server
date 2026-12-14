@@ -1,0 +1,177 @@
+import json
+import os
+import secrets
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+import firebase_admin
+from firebase_admin import credentials, firestore
+from flask import Flask, redirect, render_template_string, request, session, url_for
+from fyers_apiv3 import fyersModel
+
+IST = ZoneInfo("Asia/Kolkata")
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+# config.json is git-ignored. Keys: client_id, secret_key, redirect_uri,
+# password, flask_secret, firebase_key (path relative to this folder).
+with open(os.path.join(BASE_DIR, "config.json")) as f:
+    cfg = json.load(f)
+
+app = Flask(__name__)
+app.secret_key = cfg["flask_secret"]
+
+try:
+    firebase_admin.get_app()
+except ValueError:
+    cred = credentials.Certificate(os.path.join(BASE_DIR, cfg["firebase_key"]))
+    firebase_admin.initialize_app(cred)
+
+db = firestore.client()
+# alert.py reads the "apiKey" field of this one document.
+token_doc = db.collection("users").document("fyers")
+
+TEMPLATE = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fyers token</title>
+<style>
+:root { color-scheme: light dark; --bg:#fbfbf9; --fg:#1d2321; --muted:#566059; --line:#cfd4cf;
+        --accent:#1f5f4a; --on:#ffffff; --bad:#a32d2d; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#161a18; --fg:#e8ebe8; --muted:#a0aaa5; --line:#2f3733;
+          --accent:#5bbf9a; --on:#10231b; --bad:#ef8c8c; }
+}
+body { margin:0; background:var(--bg); color:var(--fg);
+       font:1rem/1.55 system-ui,-apple-system,"Segoe UI",sans-serif; }
+main { max-width:26rem; margin:0 auto; padding:3rem 1.25rem; }
+h1 { font-size:1.4rem; font-weight:650; margin:0 0 .5rem; }
+p { margin:.25rem 0 1.25rem; color:var(--muted); }
+p.status { color:var(--fg); }
+p.error { color:var(--bad); }
+form { display:flex; flex-direction:column; gap:.75rem; }
+input { font:inherit; padding:.65rem .75rem; border:1px solid var(--line);
+        border-radius:6px; background:transparent; color:inherit; }
+.btn, button { font:inherit; font-weight:600; padding:.7rem 1rem; border:0; border-radius:6px;
+               background:var(--accent); color:var(--on); cursor:pointer;
+               text-align:center; text-decoration:none; display:inline-block; }
+a.plain { color:var(--muted); }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+</style>
+</head>
+<body>
+<main>
+{% if view == "password" %}
+  <h1>Fyers token</h1>
+  <p>Enter the password to continue.</p>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <form method="post" action="{{ url_for('home') }}">
+    <input type="password" name="password" autocomplete="current-password" autofocus required>
+    <button type="submit">Continue</button>
+  </form>
+{% elif view == "home" %}
+  <h1>Fyers token</h1>
+  <p class="status">{{ status }}</p>
+  <a class="btn" href="{{ url_for('login') }}">Log in with Fyers</a>
+{% else %}
+  <h1>{{ title }}</h1>
+  <p class="{{ 'status' if ok else 'error' }}">{{ message }}</p>
+  <a class="plain" href="{{ url_for('home') }}">Back</a>
+{% endif %}
+</main>
+</body>
+</html>"""
+
+
+def logged_in():
+    return session.get("ok") is True
+
+
+def result(ok, title, message):
+    return render_template_string(TEMPLATE, view="result", ok=ok, title=title, message=message)
+
+
+def token_status():
+    snap = token_doc.get()
+    saved = snap.to_dict().get("updated_at") if snap.exists else None
+    if not saved:
+        return "No token saved yet."
+    saved_at = datetime.fromisoformat(saved)
+    when = saved_at.strftime("%d %b %Y, %H:%M")
+    if saved_at.date() == datetime.now(IST).date():
+        return f"Token saved today at {saved_at.strftime('%H:%M')}."
+    return f"No token saved today. The last one was saved on {when}."
+
+
+@app.route("/", methods=["GET", "POST"])
+def home():
+    error = None
+    if request.method == "POST":
+        if secrets.compare_digest(request.form.get("password", ""), cfg["password"]):
+            session["ok"] = True
+            return redirect(url_for("home"))
+        error = "Wrong password."
+    if not logged_in():
+        return render_template_string(TEMPLATE, view="password", error=error)
+    return render_template_string(TEMPLATE, view="home", status=token_status())
+
+
+def new_fyers_session(state):
+    return fyersModel.SessionModel(
+        client_id=cfg["client_id"],
+        secret_key=cfg["secret_key"],
+        redirect_uri=cfg["redirect_uri"],
+        response_type="code",
+        grant_type="authorization_code",
+        state=state,
+    )
+
+
+@app.route("/login")
+def login():
+    if not logged_in():
+        return redirect(url_for("home"))
+    state = secrets.token_urlsafe(16)
+    session["state"] = state
+    return redirect(new_fyers_session(state).generate_authcode())
+
+
+@app.route("/callback")
+def callback():
+    if not logged_in():
+        return redirect(url_for("home"))
+
+    expected = session.pop("state", None)
+    if not expected or request.args.get("state") != expected:
+        return result(False, "Login not verified",
+                      "This login did not start from this page. Start again from the home page.")
+
+    auth_code = request.args.get("auth_code")
+    if not auth_code:
+        return result(False, "Login failed",
+                      request.args.get("message") or "Fyers did not return a login code.")
+
+    try:
+        fy = new_fyers_session(expected)
+        fy.set_token(auth_code)
+        resp = fy.generate_token()
+        if resp.get("s") != "ok" or not resp.get("access_token"):
+            return result(False, "Fyers refused the code",
+                          str(resp.get("message", "Unknown error")) + ". Start the login again.")
+        token_doc.set({
+            "apiKey": resp["access_token"],
+            "updated_at": datetime.now(IST).isoformat(),
+        })
+    except Exception as e:
+        print(f"Token save failed: {type(e).__name__}: {e}")
+        return result(False, "Could not save the token", f"{type(e).__name__}. Check the server log.")
+
+    return result(True, "Token saved",
+                  "The alert script will pick it up within 10 minutes.")
+
+
+if __name__ == "__main__":
+    # Flask's built-in server. Keep debug=False: debug mode exposes a console
+    # that can run code, and this app is reachable from the whole network.
+    app.run(host="0.0.0.0", port=5000, debug=True)

@@ -72,9 +72,8 @@ Error_message = messaging.Message(
 db = firestore.client()
 
 def get_token():
-    for doc in db.collection("users").stream():
-        return doc.to_dict().get("apiKey")
-    return None
+    snap = db.collection("users").document("fyers").get()
+    return snap.to_dict().get("apiKey") if snap.exists else None
 
 def get_fyers():
     """Return a Fyers client built from the latest token in Firestore."""
