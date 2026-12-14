@@ -90,6 +90,9 @@ def get_fyers():
     return fyers
 
 RETRY_WAITS = (5, 20)   # seconds to wait before the 2nd and 3rd attempt
+RATE_LIMIT_CODES = (-360, -429)
+AUTH_ERROR_CODES = (-8, -15, -16, -17)
+NO_RETRY_CODES = RATE_LIMIT_CODES + AUTH_ERROR_CODES   # retrying cannot fix these
 
 def fetch_candles(client, data):
     last = None
@@ -98,6 +101,8 @@ def fetch_candles(client, data):
         if res.get("s") == "ok" and "candles" in res:
             return res["candles"]
         last = res
+        if res.get("code") in NO_RETRY_CODES:
+            break
         if attempt < len(RETRY_WAITS):
             print(f"{data['symbol']} fetch failed ({res.get('code')}), retrying")
             time.sleep(RETRY_WAITS[attempt])
