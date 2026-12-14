@@ -90,11 +90,19 @@ def get_fyers():
         print(f"Fyers client rebuilt at {datetime.now(IST)}")
     return fyers
 
+RETRY_WAITS = (5, 20)   # seconds to wait before the 2nd and 3rd attempt
+
 def fetch_candles(client, data):
-    res = client.history(data=data)
-    if res.get("s") != "ok" or "candles" not in res:
-        raise RuntimeError(f"Fyers history failed: {res}")
-    return res["candles"]
+    last = None
+    for attempt in range(len(RETRY_WAITS) + 1):
+        res = client.history(data=data)
+        if res.get("s") == "ok" and "candles" in res:
+            return res["candles"]
+        last = res
+        if attempt < len(RETRY_WAITS):
+            builtins.print(f"{data['symbol']} fetch failed ({res.get('code')}), retrying")
+            time.sleep(RETRY_WAITS[attempt])
+    raise RuntimeError(f"Fyers history failed for {data['symbol']}: {last}")
 
 def job():
     nifty_open = is_open(NIFTY_HOURS)
