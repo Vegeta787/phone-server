@@ -57,7 +57,7 @@ Signal_flip_message = messaging.Message(
     data={
         "caller_name": "Trading Alert"
     },
-    fid='ej21C72WTkOtzqoRle1VDl',
+    fid='eO7egVH4TDm7nXxDF-8fAb',
     android=messaging.AndroidConfig(priority='high')
 )
 
