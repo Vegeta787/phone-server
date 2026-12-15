@@ -7,10 +7,12 @@ Two small Python programs that run 24/7 on an old Android phone (Xiaomi Redmi 7,
 
 ```
 phone-server/
-├── AlertScript/alert.py    # the alert script
-├── FlaskApp/app.py         # the token page
-├── requirements.txt        # Python packages (shared environment)
-└── .gitignore              # keeps *.json, .env, venv/ out of git
+├── AlertScript/alert.py              # the alert script
+├── FlaskApp/app.py                   # the token page and the option calendar
+├── FlaskApp/templates/calendar.html  # the option calendar page
+├── restart.sh                        # restarts both programs in tmux (see "Quick restart")
+├── requirements.txt                  # Python packages (shared environment)
+└── .gitignore                        # keeps *.json, .env, venv/ out of git
 ```
 
 ## How it works
@@ -24,6 +26,7 @@ phone-server/
 - Fetches the last 10 days of 60-minute candles from Fyers and computes Supertrend (length 10, multiplier 3).
 - If the direction differs between the last two candles, it sends a Firebase push ("Trading Alert"). The candle still forming counts, and repeat alerts every 10 minutes are intentional.
 - A failed Fyers fetch is retried up to 3 times (waits of 5 and 20 seconds). If it still fails, a "Script Failure Alert" push is sent.
+- Some errors are **not** retried, because retrying cannot fix them: rate-limit errors (`-360`, `-429`) and token errors (`-8`, `-15`, `-16`, `-17`). They fail straight away and raise the failure alert.
 - Every printed line is also sent to Telegram. If the Firebase push itself fails, the script stops, and the traceback is sent to Telegram.
 - It reads the Fyers access token from Firestore, document `users/fyers`, field `apiKey`, on every run.
 
@@ -63,7 +66,27 @@ These are git-ignored. Create them on the phone (copy with `scp` or use `nano`).
 
 ## Running
 
-Each program runs in its own tmux session, started by hand. Detach with `Ctrl+b`, then `d`.
+### Quick restart
+
+`restart.sh` restarts both programs in their tmux sessions (`alert` and `flask`). Set up a short command for it once, in Termux:
+
+```
+printf '#!/data/data/com.termux/files/usr/bin/bash\nexec bash ~/phone-server/restart.sh "$@"\n' > /data/data/com.termux/files/usr/bin/restart
+chmod +x /data/data/com.termux/files/usr/bin/restart
+```
+
+Then, after `ssh termux`:
+
+```
+restart          # restart both
+restart pull     # git pull first, then restart both
+```
+
+It stops the old sessions and any leftover processes, starts both again, waits 10 seconds, and prints `running` or `NOT RUNNING` for each. If a script stops, its session stays open on a Debian shell so you can `tmux attach -t alert` (or `flask`) and read the error. It does not start anything after a phone reboot, and it does not log in to Fyers.
+
+### By hand
+
+Each program runs in its own tmux session. Detach with `Ctrl+b`, then `d`.
 
 **Alert script**
 ```
@@ -95,7 +118,7 @@ Nothing restarts automatically. After a phone reboot or a crash, start the sessi
 
 1. On the laptop: edit, then `git add`, `git commit`, `git push`. Run `git status` first and make sure no `.json` file is listed.
 2. On the phone: `cd ~/phone-server && git pull`.
-3. Attach to the session, press `Ctrl+C`, and start the program again.
+3. Restart: run `restart` (or `restart pull` to do steps 2 and 3 together), or attach to the session, press `Ctrl+C`, and start the program again by hand.
 
 ## Routine tasks
 
@@ -109,6 +132,9 @@ Nothing restarts automatically. After a phone reboot or a crash, start the sessi
 | `Markets closed at: ...` | Normal outside market hours. |
 | `... fetch failed (...), retrying` | A temporary Fyers error. It retries on its own. |
 | `Job failed ...: Fyers history failed ...` | All 3 attempts failed. If the message mentions the token, log in again on the Flask page. |
+| `Fyers history failed ... code -360` (or `-429`) | Fyers rate limit. It is not retried, and the next run is 10 minutes later. Check that nothing else is using your Fyers app, such as another script or an old copy running on your laptop. |
+| `Fyers history failed ... code -8`, `-15`, `-16` or `-17` | The token is expired or invalid. Log in on the Flask page. |
+| `Could not load the option calendar` | Usually no token saved yet, or the token has expired. Log in on the home page and try again. The message shows the Fyers reason. |
 | `No access_token found in Firestore` | `users/fyers` has no token yet. Log in on the Flask page. |
 | `Login not verified` on the Flask page | You opened the app at a different address than the `redirect_uri` host. Use `http://<phone-ip>:5000`, not `127.0.0.1`. |
 | `Script crashed: ...` | The script stopped. Read the traceback on Telegram, fix it, and start the script again. |
