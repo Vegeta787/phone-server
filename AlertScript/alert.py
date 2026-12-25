@@ -65,11 +65,25 @@ Error_message = messaging.Message(
     data={
         "caller_name": "Script Failure Alert"
     },
-    fid='ej21C72WTkOtzqoRle1VDl',
+    fid='eO7egVH4TDm7nXxDF-8fAb',
     android=messaging.AndroidConfig(priority='high')
 )
 
 db = firestore.client()
+
+
+def safe_send(msg, label="notification"):
+    """Send an FCM message without ever raising. Returns True on success."""
+    try:
+        messaging.send(msg)
+        return True
+    except messaging.UnregisteredError:
+        # 404 / NotRegistered: the device ID in the message is no longer valid.
+        print(f"FCM {label} failed: device ID is not registered anymore, update it in the script")
+    except Exception as e:
+        print(f"FCM {label} failed: {type(e).__name__}: {e}")
+    return False
+
 
 def get_token():
     snap = db.collection("users").document("fyers").get()
@@ -155,19 +169,19 @@ def job():
             Gold_df = pd.DataFrame(Gold_candles, columns=['Epoch', 'Open', 'High', 'Low', 'Close', 'Vol'])
             Gold_df["TimeStamp"] = (pd.to_datetime(Gold_df["Epoch"], unit="s", utc=True).dt.tz_convert("Asia/Kolkata"))
             Gold_df.drop_duplicates(inplace=True)
-            Gold_df.ta.supertrend(high='High', low='Low', close='Close', length=10, multiplier=3, append=True) 
+            Gold_df.ta.supertrend(high='High', low='Low', close='Close', length=10, multiplier=3, append=True)
             Gold_Signal_Flip = Gold_df.iloc[-1]['SUPERTd_10_3'].item() != Gold_df.iloc[-2]['SUPERTd_10_3'].item()
 
         if Nifty_Signal_Flip or Gold_Signal_Flip:
             print(f"Signal Fliped at: {datetime.now(IST)}")
-            messaging.send(Signal_flip_message)
+            safe_send(Signal_flip_message, "signal flip alert")
             print('Successfully sent Alert for Signal Flip')
         else:
             print(f"Nothing at: {datetime.now(IST)}")
 
     except Exception as e:
         print(f"Job failed at {datetime.now(IST)}: {e}")
-        messaging.send(Error_message)
+        safe_send(Error_message, "job failure alert")
         print('Successfully sent message for Job Failure')
 
 
@@ -182,10 +196,10 @@ schedule.every().hour.at(":50").do(job)
 
 print(f"Script started at {datetime.now(IST)}")
 
-try:
-    while True:
+# Keep the scheduler alive no matter what a single run does.
+while True:
+    try:
         schedule.run_pending()
-        time.sleep(2)
-except Exception:
-    print("Script crashed:\n" + traceback.format_exc())
-    raise
+    except Exception:
+        print("Scheduler error (continuing):\n" + traceback.format_exc())
+    time.sleep(2)
