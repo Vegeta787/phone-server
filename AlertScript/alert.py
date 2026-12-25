@@ -13,7 +13,7 @@ from datetime import datetime, time as dtime
 from zoneinfo import ZoneInfo
 
 
-Gold_Sym = "GOLDPETAL26DECFUT"
+Gold_Sym = "GOLDPETAL27JANFUT"
 client_id = "4ZSQW7U8HP-100"
 
 with open('./telegram.json') as f:
